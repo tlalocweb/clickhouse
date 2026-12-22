@@ -55,38 +55,41 @@ func main() {
 
 ## Advanced Configuration
 
+Use a server certificate whose name matches the TLS hostname. Install the
+issuing CA in the application's trust store, or supply a dedicated
+`RootCAs` pool in the TLS configuration.
+
 ```go
 package main
 
 import (
-  "gorm.io/driver/clickhouse"
-  "gorm.io/gorm"
+    "crypto/tls"
+    "time"
+
+    driver "github.com/ClickHouse/clickhouse-go/v2"
+    "gorm.io/driver/clickhouse"
+    "gorm.io/gorm"
 )
 
-sqlDB, err := clickhouse.OpenDB(&clickhouse.Options{
-	Addr: []string{"127.0.0.1:9999"},
-	Auth: clickhouse.Auth{
-		Database: "default",
-		Username: "default",
-		Password: "",
-	},
-	TLS: &tls.Config{
-		InsecureSkipVerify: true,
-	},
-	Settings: clickhouse.Settings{
-		"max_execution_time": 60,
-	},
-	DialTimeout: 5 * time.Second,
-	Compression: &clickhouse.Compression{
-		clickhouse.CompressionLZ4,
-	},
-	Debug: true,
-})
-
-func main() {
-  db, err := gorm.Open(clickhouse.New(click.Config{
-    Conn: sqlDB, // initialize with existing database conn
-  })
+func openVerifiedDB(address, hostname, database, user, password string) (*gorm.DB, error) {
+    conn := driver.OpenDB(&driver.Options{
+        Addr: []string{address},
+        Auth: driver.Auth{
+            Database: database,
+            Username: user,
+            Password: password,
+        },
+        TLS: &tls.Config{
+            MinVersion: tls.VersionTLS13,
+            ServerName: hostname,
+        },
+        DialTimeout: 5 * time.Second,
+    })
+    db, err := gorm.Open(clickhouse.New(clickhouse.Config{Conn: conn}))
+    if err != nil {
+        _ = conn.Close()
+    }
+    return db, err
 }
 ```
 

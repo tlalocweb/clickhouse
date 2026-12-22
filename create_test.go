@@ -67,6 +67,15 @@ func TestCreateWithMap(t *testing.T) {
 
 // Just a sanity check on those structs - we will use them in association tests
 func TestCreateOnManyManyStructs(t *testing.T) {
+	t.Cleanup(func() {
+		if err := DB.Migrator().DropTable("email_to_user2", &User2{}, &Email{}); err != nil {
+			t.Errorf("failed to remove association tables: %v", err)
+		}
+	})
+	if err := DB.AutoMigrate(&User2{}, &Email{}); err != nil {
+		t.Fatalf("failed to create association tables: %v", err)
+	}
+
 	var user = User2{ID: 789, Name: "create3", FirstName: "zhang", LastName: "jinzhu", Age: 18, Active: true, Salary: 6.6666}
 
 	// DB.Transaction(func(tx *gorm.DB) (err error) {
